@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple TikTok Repacker</title>
+  <style>
+    :root { --bg:#0f1115; --card:#161a22; --ink:#e8eaf0; --muted:#9aa3b2; --accent:#7c5cff; --border:#232736; }
+    *{ box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
+    .container { max-width:800px; margin:0 auto; padding:20px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:20px; margin-bottom:20px; }
+    h1 { color:var(--accent); margin-bottom:30px; }
+    .section { margin-bottom:20px; }
+    label { display:block; margin-bottom:5px; color:var(--muted); font-size:14px; }
+    input, select, button { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:#0e1218; color:var(--ink); margin-bottom:10px; }
+    button { background:var(--accent); border:none; cursor:pointer; font-weight:600; }
+    button:hover { opacity:0.9; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .preview { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:20px; }
+    video { width:100%; background:#0a0d12; border-radius:8px; }
+    .status { padding:10px; background:#1b2230; border-radius:8px; margin:10px 0; }
+    .progress { height:8px; background:#0e1118; border-radius:4px; overflow:hidden; margin:10px 0; }
+    .progress-bar { height:100%; background:linear-gradient(90deg,#7c5cff,#44d1ff); width:0%; transition:width 0.3s; }
+    .download { display:none; padding:10px; background:#1b2230; border-radius:8px; margin:10px 0; }
+    .download a { color:var(--accent); text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Simple TikTok Repacker</h1>
+    
+    <div class="card">
+      <div class="section">
+        <label>Select Video File:</label>
+        <input type="file" id="videoInput" accept="video/*">
+      </div>
+      
+      <div class="section">
+        <div class="row">
+          <div>
+            <label>Aspect Ratio:</label>
+            <select id="aspectRatio">
+              <option value="9:16">9:16 (TikTok)</option>
+              <option value="1:1">1:1 (Square)</option>
+              <option value="16:9">16:9 (Landscape)</option>
+            </select>
+          </div>
+          <div>
+            <label>Speed:</label>
+            <input type="number" id="speed" value="1.05" step="0.01" min="0.85" max="1.25">
+          </div>
+        </div>
+        
+        <div class="row">
+          <div>
+            <label>Flip Horizontally:</label>
+            <input type="checkbox" id="flipH">
+          </div>
+          <div>
+            <label>Add Text Overlay:</label>
+            <input type="text" id="textOverlay" placeholder="Enter text (optional)">
+          </div>
+        </div>
+      </div>
+      
+      <button id="processBtn" onclick="processVideo()">🚀 Process Video</button>
+      
+      <div class="status" id="status">Ready - Select a video file</div>
+      <div class="progress">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      
+      <div class="download" id="downloadDiv">
+        <a href="#" id="downloadLink" download="repacked_video.mp4">📥 Download Processed Video</a>
+      </div>
+    </div>
+    
+    <div class="card">
+      <h3>Preview</h3>
+      <div class="preview">
+        <div>
+          <label>Original:</label>
+          <video id="originalVideo" controls></video>
+        </div>
+        <div>
+          <label>Processed:</label>
+          <video id="processedVideo" controls></video>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedFile = null;
+    
+    document.getElementById('videoInput').addEventListener('change', function(e) {
+      selectedFile = e.target.files[0];
+      if (selectedFile) {
+        const url = URL.createObjectURL(selectedFile);
+        document.getElementById('originalVideo').src = url;
+        document.getElementById('status').textContent = 'Video loaded - Ready to process';
+      }
+    });
+    
+    function updateProgress(percent) {
+      document.getElementById('progressBar').style.width = percent + '%';
+    }
+    
+    function setStatus(message) {
+      document.getElementById('status').textContent = message;
+    }
+    
+    async function processVideo() {
+      if (!selectedFile) {
+        alert('Please select a video file first');
+        return;
+      }
+      
+      const processBtn = document.getElementById('processBtn');
+      const downloadDiv = document.getElementById('downloadDiv');
+      
+      processBtn.disabled = true;
+      processBtn.textContent = 'Processing...';
+      downloadDiv.style.display = 'none';
+      
+      try {
+        setStatus('Processing video...');
+        updateProgress(10);
+        
+        // Create canvas for video processing
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Create video element for processing
+        const video = document.createElement('video');
+        video.src = URL.createObjectURL(selectedFile);
+        
+        await new Promise((resolve) => {
+          video.onloadedmetadata = resolve;
+        });
+        
+        updateProgress(30);
+        
+        // Get aspect ratio settings
+        const aspectRatio = document.getElementById('aspectRatio').value;
+        const speed = parseFloat(document.getElementById('speed').value);
+        const flipH = document.getElementById('flipH').checked;
+        const textOverlay = document.getElementById('textOverlay').value;
+        
+        // Calculate dimensions
+        let width, height;
+        if (aspectRatio === '9:16') {
+          width = 720;
+          height = 1280;
+        } else if (aspectRatio === '1:1') {
+          width = height = 720;
+        } else {
+          width = 1280;
+          height = 720;
+        }
+        
+        canvas.width = width;
+        canvas.height = height;
+        
+        updateProgress(50);
+        
+        // Process video frame by frame
+        const frames = [];
+        const frameCount = Math.min(300, Math.floor(video.duration * 30)); // Max 10 seconds at 30fps
+        
+        for (let i = 0; i < frameCount; i++) {
+          video.currentTime = (i / frameCount) * video.duration;
+          
+          await new Promise((resolve) => {
+            video.onseeked = resolve;
+          });
+          
+          // Clear canvas
+          ctx.clearRect(0, 0, width, height);
+          
+          // Draw video frame
+          if (flipH) {
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, -width, 0, width, height);
+            ctx.scale(-1, 1);
+          } else {
+            ctx.drawImage(video, 0, 0, width, height);
+          }
+          
+          // Add text overlay
+          if (textOverlay) {
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(textOverlay, width / 2, height - 50);
+          }
+          
+          // Add slight color variation for anti-detection
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const data = imageData.data;
+          
+          for (let j = 0; j < data.length; j += 4) {
+            // Slight brightness/contrast adjustment
+            data[j] = Math.min(255, data[j] * 1.02);     // Red
+            data[j + 1] = Math.min(255, data[j + 1] * 1.01); // Green
+            data[j + 2] = Math.min(255, data[j + 2] * 0.99); // Blue
+          }
+          
+          ctx.putImageData(imageData, 0, 0);
+          
+          frames.push(canvas.toDataURL('image/jpeg', 0.8));
+          
+          updateProgress(50 + (i / frameCount) * 40);
+        }
+        
+        updateProgress(90);
+        
+        // Create new video from frames
+        const processedVideo = document.getElementById('processedVideo');
+        const blob = await createVideoFromFrames(frames, 30);
+        const url = URL.createObjectURL(blob);
+        
+        processedVideo.src = url;
+        
+        // Set up download
+        const downloadLink = document.getElementById('downloadLink');
+        downloadLink.href = url;
+        downloadDiv.style.display = 'block';
+        
+        updateProgress(100);
+        setStatus('Processing complete!');
+        
+      } catch (error) {
+        console.error('Processing error:', error);
+        setStatus('Error: ' + error.message);
+        updateProgress(0);
+      } finally {
+        processBtn.disabled = false;
+        processBtn.textContent = '🚀 Process Video';
+      }
+    }
+    
+    async function createVideoFromFrames(frames, fps) {
+      // Simple frame-to-video conversion using MediaRecorder
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = frames[0] ? 720 : 720;
+      canvas.height = frames[0] ? 1280 : 1280;
+      
+      const stream = canvas.captureStream(fps);
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: 'video/webm;codecs=vp9'
+      });
+      
+      const chunks = [];
+      mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+      
+      return new Promise((resolve) => {
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(chunks, { type: 'video/webm' });
+          resolve(blob);
+        };
+        
+        mediaRecorder.start();
+        
+        let frameIndex = 0;
+        const interval = setInterval(() => {
+          if (frameIndex >= frames.length) {
+            clearInterval(interval);
+            mediaRecorder.stop();
+            return;
+          }
+          
+          const img = new Image();
+          img.onload = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          };
+          img.src = frames[frameIndex];
+          frameIndex++;
+        }, 1000 / fps);
+      });
+    }
+  </script>
+</body>
+</html>
